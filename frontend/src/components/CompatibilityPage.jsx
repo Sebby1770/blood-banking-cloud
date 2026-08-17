@@ -31,9 +31,15 @@ export default function CompatibilityPage() {
           </select>
         </label>
         <div className="compat-chips" style={{ marginTop: 16 }}>
-          {compatible.map((g) => (
-            <span key={g} className="compat-chip">{g}</span>
-          ))}
+          {compatible.map((g) => {
+            const exact = g === selected;
+            return (
+              <span key={g} className={'compat-chip' + (exact ? ' exact' : '')}>
+                {g}
+                <span className="compat-rank">{exact ? 'Exact' : 'Compatible'}</span>
+              </span>
+            );
+          })}
         </div>
       </div>
 
@@ -47,7 +53,15 @@ export default function CompatibilityPage() {
             {GROUPS.map((g) => (
               <tr key={g} className={g === selected ? 'selected-row' : ''}>
                 <td><strong>{g}</strong></td>
-                <td>{matrix[g].join(', ')}</td>
+                <td>
+                  {matrix[g].map((donor, i) => (
+                    <span key={donor}>
+                      {i > 0 ? ', ' : ''}
+                      {donor}
+                      <span className="muted"> ({donor === g ? 'exact' : 'compatible'})</span>
+                    </span>
+                  ))}
+                </td>
               </tr>
             ))}
           </tbody>

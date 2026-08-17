@@ -90,7 +90,7 @@ export default function RequestsPage() {
         {matched && (
           <div className="match-result">
             <strong>Matched {matched.length} donor(s):</strong>{' '}
-            {matched.map((d) => `${d.name} (${d.bloodGroup}, ${d.city})`).join(', ') || '— none in same city.'}
+            {matched.map((d) => `${d.name} (${d.bloodGroup}, ${d.matchRank === 2 ? 'exact' : 'compatible'}${d.sameCity ? ', same city' : `, ${d.city}`})`).join(', ') || '— none compatible.'}
           </div>
         )}
       </div>

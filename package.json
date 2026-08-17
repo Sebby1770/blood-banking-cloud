@@ -1,6 +1,6 @@
 {
   "name": "blood-banking-cloud",
-  "version": "0.5.0",
+  "version": "0.7.0",
   "private": true,
   "description": "Blood Banking Via Cloud Computing — full-stack platform",
   "scripts": {
@@ -10,6 +10,7 @@
     "start": "cd backend && NODE_ENV=production node server.js",
     "dev:backend": "cd backend && npm run dev",
     "dev:frontend": "cd frontend && npm run dev",
+    "test": "cd backend && npm test",
     "smoke": "cd backend && node _smoke.js",
     "deploy:local": "npm run build && npm run seed && npm start"
   }

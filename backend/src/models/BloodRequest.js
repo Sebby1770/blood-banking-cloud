@@ -20,6 +20,7 @@ const BloodRequest = sequelize.define('BloodRequest', {
     defaultValue: 'open',
   },
   hospitalId: { type: DataTypes.INTEGER, allowNull: false },
+  fulfilledAt: { type: DataTypes.DATE, allowNull: true },
 });
 
 module.exports = BloodRequest;

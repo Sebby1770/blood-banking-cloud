@@ -94,7 +94,7 @@ export default function App() {
       <aside className={'sidebar' + (sidebarOpen ? ' open' : '')}>
         <div className="brand">
           <h1>{orgName}</h1>
-          <span className="version">v0.5.0</span>
+          <span className="version">v0.7.0</span>
         </div>
         <SearchBar onNavigate={navigate} />
         <nav>

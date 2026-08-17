@@ -6,6 +6,7 @@ export default function ReportsPage() {
   const [groups, setGroups] = useState([]);
   const [forecast, setForecast] = useState(null);
   const [fulfillment, setFulfillment] = useState(null);
+  const [stock, setStock] = useState([]);
   const [error, setError] = useState(null);
 
   useEffect(() => {
@@ -14,12 +15,14 @@ export default function ReportsPage() {
       api.analytics.donorsByGroup(),
       api.analytics.forecast(),
       api.analytics.fulfillment(),
+      api.analytics.daysOfStock(),
     ])
-      .then(([c, g, f, ful]) => {
+      .then(([c, g, f, ful, days]) => {
         setCities(c);
         setGroups(g);
         setForecast(f);
         setFulfillment(ful);
+        setStock(days);
       })
       .catch((e) => setError(e.message));
   }, []);
@@ -28,6 +31,7 @@ export default function ReportsPage() {
 
   const maxCity = Math.max(...cities.map((c) => c.donors), 1);
   const maxGroup = Math.max(...groups.map((g) => g.count), 1);
+  const maxDays = Math.max(...stock.map((s) => (s.unlimited ? 0 : s.daysOfStock) || 0), 1);
 
   return (
     <>
@@ -56,6 +60,50 @@ export default function ReportsPage() {
           )}
         </div>
       )}
+
+      <div className="card">
+        <h3>Days of stock</h3>
+        <p className="muted">Average daily outbound over the last 30 days. Groups with no recent issues use a 0.1 unit/day fallback.</p>
+        <table>
+          <thead>
+            <tr>
+              <th>Group</th>
+              <th>On hand</th>
+              <th>Outbound (30d)</th>
+              <th>Avg daily</th>
+              <th>Days of stock</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {stock.map((row) => {
+              const days = row.unlimited ? Infinity : row.daysOfStock;
+              const warn = !row.unlimited && days < 14;
+              return (
+                <tr key={row.bloodGroup}>
+                  <td><strong>{row.bloodGroup}</strong></td>
+                  <td>{row.onHand}</td>
+                  <td>{row.outboundLast30Days}</td>
+                  <td>{row.avgDailyDemand}{row.usedFallback ? ' *' : ''}</td>
+                  <td>
+                    <span className={'badge ' + (warn ? 'warn' : 'ok')}>
+                      {row.unlimited ? '∞' : `${row.daysOfStock} d`}
+                    </span>
+                  </td>
+                  <td>
+                    <div className="bar-track" style={{ minWidth: 80 }}>
+                      <div
+                        className={'bar-fill ' + (warn ? 'low' : 'healthy')}
+                        style={{ width: `${row.unlimited ? 100 : Math.min(100, (days / maxDays) * 100)}%` }}
+                      />
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
 
       <div className="grid-2">
         <div className="card">
