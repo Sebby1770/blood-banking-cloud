@@ -36,6 +36,7 @@ POST   /api/hospitals  { name, city, contactEmail, contactPhone }
 GET   /api/inventory                                  # units per group + expiringSoon / expired
 GET   /api/inventory/lots?bloodGroup=O+               # dated lots in FIFO order
 POST  /api/inventory/adjust  { bloodGroup, delta }    # delta can be negative
+POST  /api/inventory/sweep                            # destroy expired lots, log write-off, resync
 GET   /api/inventory/check-thresholds                 # fires SNS alerts for low groups
 ```
 
@@ -51,6 +52,11 @@ GET   /api/inventory/check-thresholds                 # fires SNS alerts for low
 
 The `delta` endpoint also automatically publishes a low-stock alert if the new
 balance falls below `LOW_STOCK_THRESHOLD`.
+
+`POST /api/inventory/sweep` destroys lots past the 42-day shelf, logs activity
+type `lots_expired` with the unit count written off, and resyncs
+`BloodInventory.units`. FIFO deduct and request fulfill wrap lot writes in a
+Sequelize transaction so a crash mid-loop does not leave a partial deduct.
 
 ## Requests
 
@@ -70,12 +76,14 @@ POST  /api/requests/:id/fulfill
 ```
 
 Matching uses standard whole-blood compatibility (e.g. an `A+` recipient
-matches `O-`, `O+`, `A-`, `A+` donors), filtered to the hospital's city when
-known. Results include `matchRank` (`2` exact, `1` compatible) and are sorted
-by rank descending, then `lastDonatedAt` ascending.
+matches `O-`, `O+`, `A-`, `A+` donors). Optional `city` is a **preference
+only** — compatible donors in other cities are never dropped. Each match
+includes `sameCity` and `matchRank` (`2` exact, `1` compatible). Sort is
+same-city first, then rank descending, then `lastDonatedAt` ascending.
 
 `POST /api/requests/:id/fulfill` deducts FIFO from non-expired lots of the
-requested group and returns 409 if there are not enough good units.
+requested group inside a transaction, stamps `fulfilledAt`, and returns 409
+if there are not enough good units.
 
 ## Donations
 
@@ -95,10 +103,14 @@ GET    /api/campaigns?status=active
 POST   /api/campaigns  { name, city, bloodGroup, targetUnits, scheduledAt }
 GET    /api/campaigns/:id/appointments
 POST   /api/campaigns/:id/appointments  { name, email, slot }
+GET    /api/campaigns/:id/appointments/:apptId/ics
+GET    /api/appointments/:id.ics
 ```
 
 `GET .../appointments` also returns three generated evening slots (17:00, 18:00,
 19:00 local) on the campaign date. No email is sent.
+
+ICS endpoints return `text/calendar` (`VCALENDAR`) for that booked slot.
 
 ## Analytics
 

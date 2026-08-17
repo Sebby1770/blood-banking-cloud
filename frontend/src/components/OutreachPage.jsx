@@ -28,7 +28,7 @@ export default function OutreachPage({ onToast }) {
       <p className="subtitle">Eligible donors for low-stock blood groups (threshold: {data.threshold} units)</p>
 
       <div className="card">
-        <label>Filter by city
+        <label>Prefer city
           <input value={city} onChange={(e) => setCity(e.target.value)} placeholder="e.g. Mumbai" style={{ marginLeft: 8 }} />
         </label>
       </div>
@@ -45,7 +45,7 @@ export default function OutreachPage({ onToast }) {
               </h3>
             </div>
             {item.eligibleDonors.length === 0 ? (
-              <p className="muted">No eligible donors found{city ? ` in ${city}` : ''}. Try another city or register new donors.</p>
+              <p className="muted">No eligible donors found. Register new donors or check cooldown windows.</p>
             ) : (
               <table>
                 <thead>
@@ -56,7 +56,7 @@ export default function OutreachPage({ onToast }) {
                     <tr key={d.id}>
                       <td>{d.name}</td>
                       <td><span className="badge ok">{d.bloodGroup}</span></td>
-                      <td>{d.city}</td>
+                      <td>{d.city}{d.sameCity ? ' · local' : ''}</td>
                       <td>{d.phone}</td>
                       <td>{d.lastDonatedAt ? new Date(d.lastDonatedAt).toLocaleDateString() : 'Never'}</td>
                       <td><button className="primary sm" onClick={() => callDonor(d)}>Contact</button></td>

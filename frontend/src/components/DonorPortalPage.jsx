@@ -9,6 +9,7 @@ export default function DonorPortalPage({ onToast }) {
   const [campaigns, setCampaigns] = useState([]);
   const [slotsByCampaign, setSlotsByCampaign] = useState({});
   const [booking, setBooking] = useState({ campaignId: '', slot: '', name: '', email: '' });
+  const [lastBooking, setLastBooking] = useState(null);
 
   useEffect(() => {
     api.campaigns.list({ status: 'active' })
@@ -45,12 +46,13 @@ export default function DonorPortalPage({ onToast }) {
   const book = async (e) => {
     e.preventDefault();
     try {
-      await api.campaigns.bookAppointment(booking.campaignId, {
+      const appointment = await api.campaigns.bookAppointment(booking.campaignId, {
         name: booking.name,
         email: booking.email,
         slot: booking.slot,
       });
       onToast?.('Appointment booked', 'success');
+      setLastBooking({ ...appointment, campaignId: booking.campaignId });
       setBooking((b) => ({ ...b, name: '', email: '' }));
     } catch (err) {
       onToast?.(err.message, 'error');
@@ -130,6 +132,17 @@ export default function DonorPortalPage({ onToast }) {
             </div>
             <button className="primary portal-submit" type="submit">Book appointment</button>
           </form>
+        )}
+        {lastBooking && (
+          <p style={{ marginTop: 16, marginBottom: 0 }}>
+            Booked for {new Date(lastBooking.slot).toLocaleString()}.{' '}
+            <a
+              className="export-link"
+              href={api.campaigns.appointmentIcsUrl(lastBooking.campaignId, lastBooking.id)}
+            >
+              Add to calendar
+            </a>
+          </p>
         )}
       </div>
     </div>

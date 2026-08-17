@@ -6,6 +6,7 @@ const {
   syncAllInventory,
   addManualUnits,
   deductFifo,
+  sweepExpiredLots,
   listLots,
   expiryStatsByGroup,
 } = require('../services/inventoryService');
@@ -87,6 +88,27 @@ router.post('/adjust', async (req, res, next) => {
     );
 
     res.json(payload);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/sweep', async (_req, res, next) => {
+  try {
+    const result = await sweepExpiredLots();
+    await logActivity(
+      'lots_expired',
+      `Wrote off ${result.unitsWrittenOff} expired unit(s) from ${result.lotsExpired} lot(s)`,
+      { lotsExpired: result.lotsExpired, unitsWrittenOff: result.unitsWrittenOff },
+    );
+
+    const stats = await expiryStatsByGroup();
+    const threshold = THRESHOLD();
+    res.json({
+      lotsExpired: result.lotsExpired,
+      unitsWrittenOff: result.unitsWrittenOff,
+      inventory: result.inventory.map((row) => decorate(row, stats, threshold)),
+    });
   } catch (err) {
     next(err);
   }

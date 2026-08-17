@@ -2,6 +2,20 @@
 
 All notable changes to Blood Banking Via Cloud Computing are documented in this file.
 
+## [0.7.0] - 2026-08-18
+
+### Added
+- **Transactional FIFO** — `deductFifo` and request fulfillment run inside a Sequelize 3 transaction. A crash mid-loop rolls back; lots are reloaded with `{transaction: t}`.
+- **Expiry sweep** — `POST /api/inventory/sweep` destroys expired lots, logs `lots_expired` (units written off), and resyncs totals. Inventory page has a **Write off expired** button.
+- **Expiring-stock banner** — dashboard highlights any group with `expiringSoon > 0`.
+- **Appointment ICS** — `GET /api/campaigns/:id/appointments/:apptId/ics` and `GET /api/appointments/:id.ics` return a VCALENDAR. Donor portal **Add to calendar** downloads the slot.
+- **`fulfilledAt`** — set when a request is fulfilled. Days-of-stock prefers `fulfilledAt` and falls back to `updatedAt` for older rows.
+- **Integration tests** — `backend/src/inventory.integration.test.js` uses a temp SQLite file (`node:test`). `npm test` runs it together with `bloodMath.test.js`.
+
+### Changed
+- **Matching** — `matchDonors` never drops a compatible donor because the city differs. Optional `city` is a preference. Sort is same-city first, then `matchRank` desc, then `lastDonatedAt`. Each match includes `sameCity`.
+- Health endpoint, package versions, and UI badge report **0.7.0**.
+
 ## [0.6.0] - 2026-08-18
 
 ### Added

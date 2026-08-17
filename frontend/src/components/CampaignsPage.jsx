@@ -107,7 +107,7 @@ export default function CampaignsPage({ onToast }) {
             ) : (
               <table>
                 <thead>
-                  <tr><th>Name</th><th>Email</th><th>Slot</th><th>Status</th></tr>
+                  <tr><th>Name</th><th>Email</th><th>Slot</th><th>Status</th><th></th></tr>
                 </thead>
                 <tbody>
                   {appointments.map((a) => (
@@ -116,6 +116,11 @@ export default function CampaignsPage({ onToast }) {
                       <td>{a.email}</td>
                       <td>{new Date(a.slot).toLocaleString()}</td>
                       <td><span className="badge">{a.status}</span></td>
+                      <td>
+                        <a className="export-link" href={api.campaigns.appointmentIcsUrl(openId, a.id)}>
+                          Add to calendar
+                        </a>
+                      </td>
                     </tr>
                   ))}
                 </tbody>

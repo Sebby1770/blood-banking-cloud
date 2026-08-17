@@ -1,28 +1,36 @@
 const { Donor } = require('../models');
 const { COMPATIBILITY, compatibleDonors, matchRank } = require('./bloodMath');
 
+function citiesMatch(a, b) {
+  if (!a || !b) return false;
+  return String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
+}
+
 /**
  * Find donors compatible with the given recipient blood group.
- * Sorted by matchRank desc (exact, then compatible), then lastDonatedAt asc.
+ * `city` is a preference only — compatible donors in other cities are kept.
+ * Sort: same-city first, then matchRank desc, then lastDonatedAt asc.
  */
 async function matchDonors({ recipientBloodGroup, city, limit = 10 }) {
   const groups = compatibleDonors(recipientBloodGroup);
+  const preferredCity = city ? String(city).trim() : '';
 
-  const where = {
-    bloodGroup: { $in: groups },
-    available: true,
-  };
-  if (city) where.city = city;
-
-  const donors = await Donor.findAll({ where });
+  const donors = await Donor.findAll({
+    where: {
+      bloodGroup: { $in: groups },
+      available: true,
+    },
+  });
 
   return donors
     .map((donor) => {
       const json = donor.toJSON();
       json.matchRank = matchRank(donor.bloodGroup, recipientBloodGroup);
+      json.sameCity = citiesMatch(donor.city, preferredCity);
       return json;
     })
     .sort((a, b) => {
+      if (a.sameCity !== b.sameCity) return a.sameCity ? -1 : 1;
       if (b.matchRank !== a.matchRank) return b.matchRank - a.matchRank;
       const aTime = a.lastDonatedAt ? new Date(a.lastDonatedAt).getTime() : 0;
       const bTime = b.lastDonatedAt ? new Date(b.lastDonatedAt).getTime() : 0;

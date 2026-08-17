@@ -37,6 +37,8 @@ router.get('/', async (req, res, next) => {
             city: d.city,
             phone: d.phone,
             lastDonatedAt: d.lastDonatedAt,
+            matchRank: d.matchRank,
+            sameCity: d.sameCity,
           })),
         };
       }),

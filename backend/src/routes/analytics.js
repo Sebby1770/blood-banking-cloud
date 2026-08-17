@@ -160,11 +160,13 @@ router.get('/days-of-stock', async (_req, res, next) => {
     const inventory = await syncAllInventory();
     const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
     const fulfilled = await BloodRequest.findAll({
-      where: { status: 'fulfilled', updatedAt: { $gte: since } },
+      where: { status: 'fulfilled' },
     });
 
     const outbound = {};
     fulfilled.forEach((row) => {
+      const when = row.fulfilledAt || row.updatedAt;
+      if (!when || new Date(when) < since) return;
       outbound[row.bloodGroup] = (outbound[row.bloodGroup] || 0) + row.unitsNeeded;
     });
 

@@ -1,5 +1,5 @@
 const express = require('express');
-const { BloodRequest, Hospital, BloodInventory } = require('../models');
+const { sequelize, BloodRequest, Hospital, BloodInventory } = require('../models');
 const { matchDonors } = require('../services/matchingService');
 const notify = require('../services/notificationService');
 const { logActivity } = require('../services/activityService');
@@ -108,34 +108,61 @@ router.post('/', async (req, res, next) => {
 
 router.post('/:id/fulfill', async (req, res, next) => {
   try {
-    const request = await BloodRequest.findByPk(req.params.id);
-    if (!request) return res.status(404).json({ error: 'Request not found' });
-    if (request.status === 'fulfilled') {
+    const existing = await BloodRequest.findByPk(req.params.id);
+    if (!existing) return res.status(404).json({ error: 'Request not found' });
+    if (existing.status === 'fulfilled') {
       return res.status(400).json({ error: 'Request already fulfilled' });
     }
-    if (request.status === 'cancelled') {
+    if (existing.status === 'cancelled') {
       return res.status(400).json({ error: 'Request was cancelled' });
     }
 
-    const deducted = await deductFifo(request.bloodGroup, request.unitsNeeded);
-    if (!deducted.ok) {
-      return res.status(409).json({
-        error: 'Insufficient non-expired inventory to fulfill',
-        available: deducted.available,
-        needed: request.unitsNeeded,
+    const result = await sequelize.transaction(function (t) {
+      return existing.reload({ transaction: t }).then(function () {
+        if (existing.status === 'fulfilled') {
+          const err = new Error('Request already fulfilled');
+          err.status = 400;
+          throw err;
+        }
+        if (existing.status === 'cancelled') {
+          const err = new Error('Request was cancelled');
+          err.status = 400;
+          throw err;
+        }
+        return deductFifo(existing.bloodGroup, existing.unitsNeeded, { transaction: t }).then(function (deducted) {
+          if (!deducted.ok) {
+            const err = new Error('Insufficient non-expired inventory to fulfill');
+            err.status = 409;
+            err.available = deducted.available;
+            err.needed = existing.unitsNeeded;
+            throw err;
+          }
+          return existing.update(
+            { status: 'fulfilled', fulfilledAt: new Date() },
+            { transaction: t },
+          ).then(function (request) {
+            return { request, inventory: deducted.inventory };
+          });
+        });
       });
-    }
-
-    await request.update({ status: 'fulfilled' });
+    });
 
     await logActivity(
       'request_fulfilled',
-      `Fulfilled request for ${request.patientName}: ${request.unitsNeeded} unit(s) of ${request.bloodGroup}`,
-      { requestId: request.id },
+      `Fulfilled request for ${result.request.patientName}: ${result.request.unitsNeeded} unit(s) of ${result.request.bloodGroup}`,
+      { requestId: result.request.id },
     );
 
-    res.json({ request, inventory: deducted.inventory });
+    res.json(result);
   } catch (err) {
+    if (err.status === 409) {
+      return res.status(409).json({
+        error: err.message,
+        available: err.available,
+        needed: err.needed,
+      });
+    }
+    if (err.status) return res.status(err.status).json({ error: err.message });
     next(err);
   }
 });

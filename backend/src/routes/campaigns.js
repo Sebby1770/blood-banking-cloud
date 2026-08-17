@@ -1,7 +1,7 @@
 const express = require('express');
 const { Campaign, Appointment } = require('../models');
 const { logActivity } = require('../services/activityService');
-const { appointmentsWithSlots } = require('../services/appointmentService');
+const { appointmentsWithSlots, sendAppointmentIcs } = require('../services/appointmentService');
 
 const router = express.Router();
 
@@ -38,6 +38,20 @@ router.get('/:id/appointments', async (req, res, next) => {
     if (!campaign) return res.status(404).json({ error: 'Campaign not found' });
     const payload = await appointmentsWithSlots(campaign);
     res.json({ campaign, ...payload });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/:id/appointments/:apptId/ics', async (req, res, next) => {
+  try {
+    const campaign = await Campaign.findByPk(req.params.id);
+    if (!campaign) return res.status(404).json({ error: 'Campaign not found' });
+    const appointment = await Appointment.findByPk(req.params.apptId);
+    if (!appointment || Number(appointment.campaignId) !== Number(campaign.id)) {
+      return res.status(404).json({ error: 'Appointment not found' });
+    }
+    sendAppointmentIcs(res, appointment, campaign);
   } catch (err) {
     next(err);
   }
