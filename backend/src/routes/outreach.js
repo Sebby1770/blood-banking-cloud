@@ -22,7 +22,7 @@ router.get('/', async (req, res, next) => {
           limit: 5,
         });
         const eligible = matched
-          .map((d) => ({ ...d.toJSON(), eligibility: checkDonorEligibility(d) }))
+          .map((d) => ({ ...d, eligibility: checkDonorEligibility(d) }))
           .filter((d) => d.eligibility.eligible);
 
         return {

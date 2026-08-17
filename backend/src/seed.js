@@ -1,6 +1,7 @@
 require('dotenv').config();
-const { sequelize, Donor, Hospital, BloodInventory, Donation, BloodRequest, Alert, ActivityLog, Settings, Campaign } = require('./models');
+const { sequelize, Donor, Hospital, BloodInventory, Donation, BloodRequest, Alert, ActivityLog, Settings, Campaign, InventoryLot, Appointment } = require('./models');
 const { logActivity } = require('./services/activityService');
+const { expiresOn } = require('./services/bloodMath');
 
 const DONORS = [
   { name: 'Asha Patel', email: 'asha@example.com', phone: '+91-9000000001', bloodGroup: 'O+', city: 'Mumbai' },
@@ -35,9 +36,38 @@ const INVENTORY = [
     await sequelize.sync({ force: true });
     console.log('[seed] schema rebuilt');
 
-    const donors = await Donor.bulkCreate(DONORS);
-    const hospitals = await Hospital.bulkCreate(HOSPITALS);
+    const now = new Date();
+    const daysAgo = (n) => {
+      const d = new Date(now);
+      d.setDate(d.getDate() - n);
+      return d;
+    };
+
+    await Donor.bulkCreate(DONORS);
+    await Hospital.bulkCreate(HOSPITALS);
+    const donors = await Donor.findAll({ order: [['id', 'ASC']] });
+    const hospitals = await Hospital.findAll({ order: [['id', 'ASC']] });
     await BloodInventory.bulkCreate(INVENTORY);
+
+    const lotRows = [
+      { bloodGroup: 'A+', units: 8, collectedAt: daysAgo(10) },
+      { bloodGroup: 'A+', units: 4, collectedAt: daysAgo(38) },
+      { bloodGroup: 'A-', units: 4, collectedAt: daysAgo(39) },
+      { bloodGroup: 'B+', units: 9, collectedAt: daysAgo(14) },
+      { bloodGroup: 'B-', units: 2, collectedAt: daysAgo(5) },
+      { bloodGroup: 'AB+', units: 6, collectedAt: daysAgo(20) },
+      { bloodGroup: 'AB-', units: 1, collectedAt: daysAgo(40) },
+      { bloodGroup: 'O+', units: 12, collectedAt: daysAgo(8) },
+      { bloodGroup: 'O+', units: 6, collectedAt: daysAgo(36) },
+      { bloodGroup: 'O-', units: 3, collectedAt: daysAgo(3) },
+      { bloodGroup: 'O+', units: 2, collectedAt: daysAgo(50) },
+      { bloodGroup: 'A-', units: 1, collectedAt: daysAgo(45) },
+    ].map((lot) => ({
+      ...lot,
+      expiresAt: expiresOn(lot.collectedAt, 42),
+      source: 'seed',
+    }));
+    await InventoryLot.bulkCreate(lotRows);
 
     await Settings.bulkCreate([
       { key: 'lowStockThreshold', value: '5' },
@@ -46,7 +76,6 @@ const INVENTORY = [
       { key: 'alertEmail', value: 'alerts@bloodbank.example' },
     ]);
 
-    const now = new Date();
     const past = (monthsAgo) => new Date(now.getFullYear(), now.getMonth() - monthsAgo, 15);
     const sample = [];
     donors.forEach((d, idx) => {
@@ -62,6 +91,9 @@ const INVENTORY = [
       { patientName: 'Sarah Chen', bloodGroup: 'A-', unitsNeeded: 1, urgency: 'high', status: 'open', hospitalId: hospitals[1].id },
       { patientName: 'Omar Hassan', bloodGroup: 'B+', unitsNeeded: 3, urgency: 'medium', status: 'open', hospitalId: hospitals[2].id },
       { patientName: 'Lisa Park', bloodGroup: 'AB-', unitsNeeded: 1, urgency: 'low', status: 'fulfilled', hospitalId: hospitals[0].id },
+      { patientName: 'Priya Shah', bloodGroup: 'O+', unitsNeeded: 3, urgency: 'medium', status: 'fulfilled', hospitalId: hospitals[0].id, createdAt: daysAgo(5), updatedAt: daysAgo(4) },
+      { patientName: 'James Wu', bloodGroup: 'A+', unitsNeeded: 2, urgency: 'high', status: 'fulfilled', hospitalId: hospitals[1].id, createdAt: daysAgo(12), updatedAt: daysAgo(11) },
+      { patientName: 'Nora Ali', bloodGroup: 'B+', unitsNeeded: 1, urgency: 'low', status: 'fulfilled', hospitalId: hospitals[2].id, createdAt: daysAgo(8), updatedAt: daysAgo(7) },
     ]);
 
     await Alert.bulkCreate([
@@ -73,14 +105,24 @@ const INVENTORY = [
     const nextWeek = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
     const nextMonth = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
     await Campaign.bulkCreate([
-      { name: 'Mumbai O+ Drive', city: 'Mumbai', bloodGroup: 'O+', targetUnits: 20, scheduledAt: nextWeek, status: 'planned' },
+      { name: 'Mumbai O+ Drive', city: 'Mumbai', bloodGroup: 'O+', targetUnits: 20, scheduledAt: nextWeek, status: 'active' },
       { name: 'NYC Universal Drive', city: 'New York', bloodGroup: 'any', targetUnits: 30, scheduledAt: nextMonth, status: 'planned' },
     ]);
+    const campaigns = await Campaign.findAll({ order: [['id', 'ASC']] });
+
+    const slotBase = new Date(nextWeek.getFullYear(), nextWeek.getMonth(), nextWeek.getDate(), 17, 0, 0, 0);
+    await Appointment.create({
+      campaignId: campaigns[0].id,
+      name: 'Asha Patel',
+      email: 'asha@example.com',
+      slot: slotBase,
+      status: 'booked',
+    });
 
     await logActivity('donor_registered', 'Blood Bank Cloud initialized with sample data');
     await logActivity('request_created', 'Critical request for Raj Mehta (O+)', { requestId: 1 });
 
-    console.log(`[seed] ${donors.length} donors, ${hospitals.length} hospitals, ${INVENTORY.length} inventory rows, ${sample.length} donations, 4 requests, 3 alerts`);
+    console.log(`[seed] ${donors.length} donors, ${hospitals.length} hospitals, ${INVENTORY.length} inventory rows, ${lotRows.length} lots, ${sample.length} donations, 7 requests, 3 alerts, 1 appointment`);
     process.exit(0);
   } catch (err) {
     console.error('[seed] failed:', err);

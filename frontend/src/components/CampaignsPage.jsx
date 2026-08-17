@@ -8,6 +8,8 @@ export default function CampaignsPage({ onToast }) {
   const [campaigns, setCampaigns] = useState([]);
   const [form, setForm] = useState(EMPTY);
   const [error, setError] = useState(null);
+  const [openId, setOpenId] = useState(null);
+  const [appointments, setAppointments] = useState([]);
 
   const load = () => api.campaigns.list().then(setCampaigns).catch((e) => setError(e.message));
   useEffect(() => { load(); }, []);
@@ -28,6 +30,20 @@ export default function CampaignsPage({ onToast }) {
     await api.campaigns.update(id, { status });
     onToast?.(`Campaign marked ${status}`, 'success');
     load();
+  };
+
+  const toggleAppointments = async (id) => {
+    if (openId === id) {
+      setOpenId(null);
+      return;
+    }
+    try {
+      const data = await api.campaigns.appointments(id);
+      setAppointments(data.appointments || []);
+      setOpenId(id);
+    } catch (err) {
+      onToast?.(err.message, 'error');
+    }
   };
 
   return (
@@ -75,11 +91,38 @@ export default function CampaignsPage({ onToast }) {
                   {c.status !== 'cancelled' && c.status !== 'completed' && (
                     <button className="ghost sm" onClick={() => updateStatus(c.id, 'cancelled')}>Cancel</button>
                   )}
+                  <button className="ghost sm" onClick={() => toggleAppointments(c.id)}>
+                    {openId === c.id ? 'Hide slots' : 'Appointments'}
+                  </button>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
+        {openId && (
+          <div style={{ marginTop: 16 }}>
+            <h3>Appointments</h3>
+            {appointments.length === 0 ? (
+              <p className="muted">No bookings yet. Evening slots are 5pm, 6pm, and 7pm on the drive date.</p>
+            ) : (
+              <table>
+                <thead>
+                  <tr><th>Name</th><th>Email</th><th>Slot</th><th>Status</th></tr>
+                </thead>
+                <tbody>
+                  {appointments.map((a) => (
+                    <tr key={a.id}>
+                      <td>{a.name}</td>
+                      <td>{a.email}</td>
+                      <td>{new Date(a.slot).toLocaleString()}</td>
+                      <td><span className="badge">{a.status}</span></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        )}
       </div>
     </>
   );

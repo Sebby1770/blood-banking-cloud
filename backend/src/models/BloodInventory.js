@@ -1,9 +1,7 @@
 const { DataTypes } = require('sequelize');
 const { sequelize } = require('../db');
 
-// One row per (bloodGroup) tracking units in stock. A real-world
-// implementation would also dimension by hospital and component
-// (whole blood, plasma, platelets) — kept simple here on purpose.
+// One row per blood group. `units` is the sum of non-expired InventoryLots.
 const BloodInventory = sequelize.define('BloodInventory', {
   id: { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },
   bloodGroup: {

@@ -3,6 +3,7 @@ const { BloodRequest, Hospital, BloodInventory } = require('../models');
 const { matchDonors } = require('../services/matchingService');
 const notify = require('../services/notificationService');
 const { logActivity } = require('../services/activityService');
+const { deductFifo, syncAllInventory } = require('../services/inventoryService');
 
 const router = express.Router();
 
@@ -31,7 +32,7 @@ router.get('/queue', async (_req, res, next) => {
       include: [{ model: Hospital, as: 'hospital' }],
     });
 
-    const inventory = await BloodInventory.findAll();
+    const inventory = await syncAllInventory();
     const invMap = Object.fromEntries(inventory.map((r) => [r.bloodGroup, r.units]));
 
     const queue = requests
@@ -116,16 +117,15 @@ router.post('/:id/fulfill', async (req, res, next) => {
       return res.status(400).json({ error: 'Request was cancelled' });
     }
 
-    const inv = await BloodInventory.findOne({ where: { bloodGroup: request.bloodGroup } });
-    if (!inv || inv.units < request.unitsNeeded) {
+    const deducted = await deductFifo(request.bloodGroup, request.unitsNeeded);
+    if (!deducted.ok) {
       return res.status(409).json({
-        error: 'Insufficient inventory to fulfill',
-        available: inv ? inv.units : 0,
+        error: 'Insufficient non-expired inventory to fulfill',
+        available: deducted.available,
         needed: request.unitsNeeded,
       });
     }
 
-    await inv.update({ units: inv.units - request.unitsNeeded });
     await request.update({ status: 'fulfilled' });
 
     await logActivity(
@@ -134,7 +134,7 @@ router.post('/:id/fulfill', async (req, res, next) => {
       { requestId: request.id },
     );
 
-    res.json({ request, inventory: inv });
+    res.json({ request, inventory: deducted.inventory });
   } catch (err) {
     next(err);
   }

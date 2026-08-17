@@ -16,6 +16,8 @@ jobs:
           node-version: '20'
       - name: Install backend dependencies
         run: cd backend && npm install
+      - name: Run unit tests
+        run: cd backend && npm test
       - name: Run API smoke test
         run: cd backend && node _smoke.js
       - name: Install frontend dependencies
