@@ -33,6 +33,9 @@ export const api = {
     create: (data) => request('/campaigns', { method: 'POST', body: JSON.stringify(data) }),
     update: (id, data) => request(`/campaigns/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
     delete: (id) => request(`/campaigns/${id}`, { method: 'DELETE' }),
+    appointments: (id) => request(`/campaigns/${id}/appointments`),
+    bookAppointment: (id, data) =>
+      request(`/campaigns/${id}/appointments`, { method: 'POST', body: JSON.stringify(data) }),
   },
   docs: () => request('/docs'),
   hospitals: {
@@ -41,6 +44,10 @@ export const api = {
   },
   inventory: {
     list: () => request('/inventory'),
+    lots: (params = {}) => {
+      const q = new URLSearchParams(params).toString();
+      return request('/inventory/lots' + (q ? `?${q}` : ''));
+    },
     adjust: (bloodGroup, delta) =>
       request('/inventory/adjust', { method: 'POST', body: JSON.stringify({ bloodGroup, delta }) }),
   },
@@ -71,6 +78,7 @@ export const api = {
     cities: () => request('/analytics/cities'),
     donorsByGroup: () => request('/analytics/donors-by-group'),
     forecast: () => request('/analytics/forecast'),
+    daysOfStock: () => request('/analytics/days-of-stock'),
   },
   settings: {
     get: () => request('/settings'),

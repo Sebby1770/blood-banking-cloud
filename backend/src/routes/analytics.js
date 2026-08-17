@@ -1,6 +1,8 @@
 const express = require('express');
 const { fn, col, literal } = require('sequelize');
 const { Donation, BloodInventory, BloodRequest, Donor, ActivityLog } = require('../models');
+const { daysOfStock } = require('../services/bloodMath');
+const { syncAllInventory } = require('../services/inventoryService');
 
 const router = express.Router();
 
@@ -146,6 +148,44 @@ router.get('/forecast', async (_req, res, next) => {
       trend: inflow > outflow ? 'surplus' : inflow < outflow ? 'deficit' : 'balanced',
       lowGroups: inventory.filter((r) => r.units < 5).map((r) => r.bloodGroup),
     });
+  } catch (err) {
+    next(err);
+  }
+});
+
+const FALLBACK_DAILY_DEMAND = 0.1; // ~1 unit / 10 days when a group has no 30-day outbound
+
+router.get('/days-of-stock', async (_req, res, next) => {
+  try {
+    const inventory = await syncAllInventory();
+    const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const fulfilled = await BloodRequest.findAll({
+      where: { status: 'fulfilled', updatedAt: { $gte: since } },
+    });
+
+    const outbound = {};
+    fulfilled.forEach((row) => {
+      outbound[row.bloodGroup] = (outbound[row.bloodGroup] || 0) + row.unitsNeeded;
+    });
+
+    const rows = inventory.map((row) => {
+      const used30 = outbound[row.bloodGroup] || 0;
+      const observed = used30 / 30;
+      const avgDailyDemand = observed > 0 ? observed : FALLBACK_DAILY_DEMAND;
+      const usedFallback = observed === 0;
+      const dos = daysOfStock(row.units, avgDailyDemand);
+      return {
+        bloodGroup: row.bloodGroup,
+        onHand: row.units,
+        outboundLast30Days: used30,
+        avgDailyDemand: Number(avgDailyDemand.toFixed(3)),
+        usedFallback,
+        daysOfStock: Number.isFinite(dos) ? Number(dos.toFixed(1)) : null,
+        unlimited: !Number.isFinite(dos),
+      };
+    });
+
+    res.json(rows);
   } catch (err) {
     next(err);
   }

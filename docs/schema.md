@@ -30,13 +30,27 @@ automatically — this doc describes the logical schema.
 
 ## BloodInventories
 
-One row per blood group.
+One row per blood group. `units` is the sum of non-expired `InventoryLots`.
 
 | Column      | Type       | Notes                |
 | ----------- | ---------- | -------------------- |
 | id          | INTEGER PK |                      |
 | bloodGroup  | ENUM(8)    | unique               |
 | units       | INTEGER    | default 0, ≥ 0       |
+
+## InventoryLots
+
+Dated (or undated manual) batches. Expired lots stay on the table but are
+excluded from `BloodInventory.units`.
+
+| Column       | Type        | Notes                                      |
+| ------------ | ----------- | ------------------------------------------ |
+| id           | INTEGER PK  |                                            |
+| bloodGroup   | ENUM(8)     |                                            |
+| units        | INTEGER     | remaining in this lot                      |
+| collectedAt  | DATETIME    | null for undated manual adjustments        |
+| expiresAt    | DATETIME    | collectedAt + 42 days, or null if undated  |
+| source       | STRING      | `donation` / `manual` / `seed`             |
 
 ## BloodRequests
 
@@ -60,7 +74,32 @@ One row per blood group.
 | units        | INTEGER     | default 1                   |
 | donatedAt    | DATETIME    | default NOW                 |
 
+## Campaigns
+
+| Column       | Type        | Notes                                      |
+| ------------ | ----------- | ------------------------------------------ |
+| id           | INTEGER PK  |                                            |
+| name         | STRING      | required                                   |
+| city         | STRING      | required                                   |
+| bloodGroup   | ENUM        | eight groups or `any`                      |
+| targetUnits  | INTEGER     | default 10                                 |
+| scheduledAt  | DATETIME    | required                                   |
+| status       | ENUM        | planned / active / completed / cancelled   |
+| notes        | TEXT        | nullable                                   |
+
+## Appointments
+
+| Column       | Type        | Notes                          |
+| ------------ | ----------- | ------------------------------ |
+| id           | INTEGER PK  |                                |
+| campaignId   | INTEGER FK  | → Campaigns.id                 |
+| name         | STRING      | required                       |
+| email        | STRING      | required, validated            |
+| slot         | DATETIME    | ISO datetime                   |
+| status       | ENUM        | booked / cancelled             |
+
 ## Relationships
 
 - `Hospital` 1—N `BloodRequest` (`hospital`/`requests` aliases)
 - `Donor` 1—N `Donation` (`donor`/`donations` aliases)
+- `Campaign` 1—N `Appointment` (`campaign`/`appointments` aliases)

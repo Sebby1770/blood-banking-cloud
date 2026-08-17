@@ -30,7 +30,7 @@ app.get('/api/health', (_req, res) => {
   res.json({
     status: 'ok',
     service: 'blood-banking-api',
-    version: '0.5.0',
+    version: '0.6.0',
     timestamp: new Date().toISOString(),
   });
 });
