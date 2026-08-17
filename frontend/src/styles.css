@@ -135,6 +135,10 @@ body {
   font-size: 14px;
 }
 .emergency-banner a { color: var(--primary); font-weight: 600; margin-left: 8px; }
+.emergency-banner.expiry-banner {
+  background: var(--warn-soft);
+  border-color: var(--warn);
+}
 
 .card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
 .card-header h3 { margin: 0; }

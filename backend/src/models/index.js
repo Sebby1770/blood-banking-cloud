@@ -1,3 +1,4 @@
+const { DataTypes } = require('sequelize');
 const { sequelize } = require('../db');
 const Donor = require('./Donor');
 const Hospital = require('./Hospital');
@@ -34,8 +35,25 @@ models.forEach((model) => {
   }
 });
 
+// sequelize.sync() will not add columns to an existing SQLite file.
+async function ensureFulfilledAtColumn() {
+  try {
+    const qi = sequelize.getQueryInterface();
+    const desc = await qi.describeTable('BloodRequests');
+    if (desc && !desc.fulfilledAt) {
+      await qi.addColumn('BloodRequests', 'fulfilledAt', {
+        type: DataTypes.DATE,
+        allowNull: true,
+      });
+    }
+  } catch (_err) {
+    // Table is created by sync() with the column on a fresh database.
+  }
+}
+
 module.exports = {
   sequelize,
+  ensureFulfilledAtColumn,
   Donor,
   Hospital,
   BloodInventory,

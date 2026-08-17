@@ -90,10 +90,10 @@ const INVENTORY = [
       { patientName: 'Raj Mehta', bloodGroup: 'O+', unitsNeeded: 2, urgency: 'critical', status: 'matched', hospitalId: hospitals[0].id },
       { patientName: 'Sarah Chen', bloodGroup: 'A-', unitsNeeded: 1, urgency: 'high', status: 'open', hospitalId: hospitals[1].id },
       { patientName: 'Omar Hassan', bloodGroup: 'B+', unitsNeeded: 3, urgency: 'medium', status: 'open', hospitalId: hospitals[2].id },
-      { patientName: 'Lisa Park', bloodGroup: 'AB-', unitsNeeded: 1, urgency: 'low', status: 'fulfilled', hospitalId: hospitals[0].id },
-      { patientName: 'Priya Shah', bloodGroup: 'O+', unitsNeeded: 3, urgency: 'medium', status: 'fulfilled', hospitalId: hospitals[0].id, createdAt: daysAgo(5), updatedAt: daysAgo(4) },
-      { patientName: 'James Wu', bloodGroup: 'A+', unitsNeeded: 2, urgency: 'high', status: 'fulfilled', hospitalId: hospitals[1].id, createdAt: daysAgo(12), updatedAt: daysAgo(11) },
-      { patientName: 'Nora Ali', bloodGroup: 'B+', unitsNeeded: 1, urgency: 'low', status: 'fulfilled', hospitalId: hospitals[2].id, createdAt: daysAgo(8), updatedAt: daysAgo(7) },
+      { patientName: 'Lisa Park', bloodGroup: 'AB-', unitsNeeded: 1, urgency: 'low', status: 'fulfilled', hospitalId: hospitals[0].id, fulfilledAt: daysAgo(2) },
+      { patientName: 'Priya Shah', bloodGroup: 'O+', unitsNeeded: 3, urgency: 'medium', status: 'fulfilled', hospitalId: hospitals[0].id, createdAt: daysAgo(5), updatedAt: daysAgo(4), fulfilledAt: daysAgo(4) },
+      { patientName: 'James Wu', bloodGroup: 'A+', unitsNeeded: 2, urgency: 'high', status: 'fulfilled', hospitalId: hospitals[1].id, createdAt: daysAgo(12), updatedAt: daysAgo(11), fulfilledAt: daysAgo(11) },
+      { patientName: 'Nora Ali', bloodGroup: 'B+', unitsNeeded: 1, urgency: 'low', status: 'fulfilled', hospitalId: hospitals[2].id, createdAt: daysAgo(8), updatedAt: daysAgo(7), fulfilledAt: daysAgo(7) },
     ]);
 
     await Alert.bulkCreate([

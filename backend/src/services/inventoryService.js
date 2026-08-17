@@ -1,4 +1,4 @@
-const { InventoryLot, BloodInventory } = require('../models');
+const { sequelize, InventoryLot, BloodInventory } = require('../models');
 const {
   DEFAULT_SHELF_DAYS,
   expiresOn,
@@ -33,21 +33,21 @@ function serializeLot(lot, now = new Date()) {
   };
 }
 
-async function syncInventoryUnits(bloodGroup) {
-  const lots = await InventoryLot.findAll({ where: { bloodGroup } });
+async function syncInventoryUnits(bloodGroup, { transaction } = {}) {
+  const lots = await InventoryLot.findAll({ where: { bloodGroup }, transaction });
   const now = new Date();
   const units = lots.reduce((sum, lot) => sum + (lotIsExpired(lot, now) ? 0 : lot.units), 0);
 
-  let row = await BloodInventory.findOne({ where: { bloodGroup } });
-  if (!row) row = await BloodInventory.create({ bloodGroup, units: 0 });
-  if (row.units !== units) await row.update({ units });
+  let row = await BloodInventory.findOne({ where: { bloodGroup }, transaction });
+  if (!row) row = await BloodInventory.create({ bloodGroup, units: 0 }, { transaction });
+  if (row.units !== units) await row.update({ units }, { transaction });
   return row;
 }
 
-async function syncAllInventory() {
+async function syncAllInventory({ transaction } = {}) {
   const [rows, lots] = await Promise.all([
-    BloodInventory.findAll(),
-    InventoryLot.findAll({ attributes: ['bloodGroup'] }),
+    BloodInventory.findAll({ transaction }),
+    InventoryLot.findAll({ attributes: ['bloodGroup'], transaction }),
   ]);
   const groups = new Set(BLOOD_GROUPS);
   rows.forEach((row) => groups.add(row.bloodGroup));
@@ -55,7 +55,7 @@ async function syncAllInventory() {
 
   const result = [];
   for (const group of groups) {
-    result.push(await syncInventoryUnits(group));
+    result.push(await syncInventoryUnits(group, { transaction }));
   }
   return result;
 }
@@ -114,8 +114,13 @@ async function addManualUnits(bloodGroup, units) {
   return syncInventoryUnits(bloodGroup);
 }
 
-async function deductFifo(bloodGroup, unitsNeeded, { allowPartial = false } = {}) {
-  const lots = await InventoryLot.findAll({ where: { bloodGroup } });
+async function deductFifoInTransaction(bloodGroup, unitsNeeded, allowPartial, t) {
+  const found = await InventoryLot.findAll({ where: { bloodGroup }, transaction: t });
+  const lots = [];
+  for (let i = 0; i < found.length; i += 1) {
+    lots.push(await found[i].reload({ transaction: t }));
+  }
+
   const now = new Date();
   const good = fifoOrder(lots, now).filter((lot) => !lotIsExpired(lot, now) && lot.units > 0);
   const available = good.reduce((sum, lot) => sum + lot.units, 0);
@@ -130,13 +135,49 @@ async function deductFifo(bloodGroup, unitsNeeded, { allowPartial = false } = {}
     const lot = good[i];
     const take = Math.min(lot.units, remaining);
     const left = lot.units - take;
-    if (left === 0) await lot.destroy();
-    else await lot.update({ units: left });
+    if (left === 0) await lot.destroy({ transaction: t });
+    else await lot.update({ units: left }, { transaction: t });
     remaining -= take;
   }
 
-  const inventory = await syncInventoryUnits(bloodGroup);
+  const inventory = await syncInventoryUnits(bloodGroup, { transaction: t });
   return { ok: true, available, needed: unitsNeeded, deducted, inventory };
+}
+
+// All lot writes happen under one Sequelize 3 transaction. A crash mid-loop
+// rolls back so we never leave a partial FIFO deduct committed.
+async function deductFifo(bloodGroup, unitsNeeded, { allowPartial = false, transaction } = {}) {
+  if (transaction) {
+    return deductFifoInTransaction(bloodGroup, unitsNeeded, allowPartial, transaction);
+  }
+  return sequelize.transaction(function (t) {
+    return deductFifoInTransaction(bloodGroup, unitsNeeded, allowPartial, t);
+  });
+}
+
+async function sweepExpiredInTransaction(t) {
+  const lots = await InventoryLot.findAll({ transaction: t });
+  const now = new Date();
+  let lotsExpired = 0;
+  let unitsWrittenOff = 0;
+
+  for (let i = 0; i < lots.length; i += 1) {
+    const lot = await lots[i].reload({ transaction: t });
+    if (!lotIsExpired(lot, now) || lot.units <= 0) continue;
+    unitsWrittenOff += lot.units;
+    lotsExpired += 1;
+    await lot.destroy({ transaction: t });
+  }
+
+  const inventory = await syncAllInventory({ transaction: t });
+  return { lotsExpired, unitsWrittenOff, inventory };
+}
+
+async function sweepExpiredLots({ transaction } = {}) {
+  if (transaction) return sweepExpiredInTransaction(transaction);
+  return sequelize.transaction(function (t) {
+    return sweepExpiredInTransaction(t);
+  });
 }
 
 async function listLots(bloodGroup) {
@@ -180,6 +221,7 @@ module.exports = {
   createDatedLot,
   addManualUnits,
   deductFifo,
+  sweepExpiredLots,
   listLots,
   expiryStatsByGroup,
 };

@@ -34,14 +34,16 @@ const ROUTE_MODULES = [
   'routes/settings.js',
   'routes/outreach.js',
   'routes/campaigns.js',
+  'routes/appointments.js',
   'routes/docs.js',
 ];
 
 const REQUIRED_IN_APP = [
   '/api/alerts',
   '/api/compatibility',
-  "version: '0.6.0'",
+  "version: '0.7.0'",
   '/api/campaigns',
+  '/api/appointments',
   '/api/docs',
   '/api/settings',
   '/api/outreach',
@@ -53,8 +55,9 @@ const REQUIRED_ROUTE_PATTERNS = {
   'routes/alerts.js': ["router.get('/'", "router.post('/:id/read'", "router.post('/read-all'"],
   'routes/compatibility.js': ["router.get('/'", "router.get('/:bloodGroup'"],
   'routes/analytics.js': ["router.get('/activity'", "router.get('/fulfillment'", "router.get('/days-of-stock'"],
-  'routes/inventory.js': ["router.get('/lots'", 'expiringSoon'],
-  'routes/campaigns.js': ["router.get('/:id/appointments'", "router.post('/:id/appointments'"],
+  'routes/inventory.js': ["router.get('/lots'", 'expiringSoon', "router.post('/sweep'"],
+  'routes/campaigns.js': ["router.get('/:id/appointments'", "router.post('/:id/appointments'", '/ics'],
+  'routes/appointments.js': ['.ics', 'sendAppointmentIcs'],
   'routes/requests.js': ["router.get('/queue'", "router.post('/:id/cancel'", "router.get('/:id/matches'"],
   'routes/donors.js': ["router.post('/import'", "router.get('/:id/history'", "router.get('/:id/eligibility'"],
   'routes/donations.js': ['checkDonorEligibility'],
@@ -96,4 +99,4 @@ if (failed) {
 
 console.log('Smoke test passed.');
 console.log(`  ${ROUTE_MODULES.length} route modules present`);
-console.log('  v0.6.0 API surface verified (lots, FIFO, appointments, days-of-stock)');
+console.log('  v0.7.0 API surface verified (tx FIFO, sweep, ICS, matching sort)');

@@ -12,6 +12,7 @@ export default function InventoryPage() {
   const [rows, setRows] = useState([]);
   const [lots, setLots] = useState([]);
   const [error, setError] = useState(null);
+  const [sweeping, setSweeping] = useState(false);
 
   const load = () =>
     Promise.all([api.inventory.list(), api.inventory.lots()])
@@ -32,16 +33,36 @@ export default function InventoryPage() {
     }
   };
 
+  const sweep = async () => {
+    try {
+      setSweeping(true);
+      setError(null);
+      await api.inventory.sweep();
+      await load();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSweeping(false);
+    }
+  };
+
   const total = rows.reduce((sum, r) => sum + r.units, 0);
   const expiring = rows.reduce((sum, r) => sum + (r.expiringSoon || 0), 0);
   const expired = rows.reduce((sum, r) => sum + (r.expired || 0), 0);
 
   return (
     <>
-      <h2>Inventory</h2>
-      <p className="subtitle">
-        {total} usable units · {expiring} expiring within 7 days · {expired} expired (excluded from stock)
-      </p>
+      <div className="page-header">
+        <div>
+          <h2>Inventory</h2>
+          <p className="subtitle">
+            {total} usable units · {expiring} expiring within 7 days · {expired} expired (excluded from stock)
+          </p>
+        </div>
+        <button className="primary" onClick={sweep} disabled={sweeping}>
+          {sweeping ? 'Writing off…' : 'Write off expired'}
+        </button>
+      </div>
       {error && <div className="card error-text">{error}</div>}
       <div className="card">
         <table>

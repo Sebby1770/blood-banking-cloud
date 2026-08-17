@@ -15,7 +15,10 @@ const ENDPOINTS = [
   { method: 'POST', path: '/api/campaigns', description: 'Schedule a blood drive' },
   { method: 'GET', path: '/api/campaigns/:id/appointments', description: 'List campaign appointments and evening slots' },
   { method: 'POST', path: '/api/campaigns/:id/appointments', description: 'Book a campaign donation slot' },
+  { method: 'GET', path: '/api/campaigns/:id/appointments/:apptId/ics', description: 'Download appointment as iCalendar' },
+  { method: 'GET', path: '/api/appointments/:id.ics', description: 'Download appointment as iCalendar' },
   { method: 'GET', path: '/api/inventory/lots', description: 'List inventory lots (FIFO / expiry)' },
+  { method: 'POST', path: '/api/inventory/sweep', description: 'Write off expired lots and resync totals' },
   { method: 'GET', path: '/api/analytics/days-of-stock', description: 'Days of stock by blood group' },
   { method: 'GET', path: '/api/analytics/summary', description: 'Dashboard KPIs' },
   { method: 'GET', path: '/api/analytics/forecast', description: 'Supply/demand forecast' },
@@ -28,7 +31,7 @@ const ENDPOINTS = [
 router.get('/', (_req, res) => {
   res.json({
     name: 'Blood Banking Cloud API',
-    version: '0.6.0',
+    version: '0.7.0',
     endpoints: ENDPOINTS,
   });
 });

@@ -63,6 +63,7 @@ excluded from `BloodInventory.units`.
 | urgency       | ENUM        | low / medium / high / critical            |
 | status        | ENUM        | open / matched / fulfilled / cancelled    |
 | hospitalId    | INTEGER FK  | → Hospitals.id                            |
+| fulfilledAt   | DATETIME    | set when status becomes fulfilled; null otherwise |
 
 ## Donations
 

@@ -36,6 +36,8 @@ export const api = {
     appointments: (id) => request(`/campaigns/${id}/appointments`),
     bookAppointment: (id, data) =>
       request(`/campaigns/${id}/appointments`, { method: 'POST', body: JSON.stringify(data) }),
+    appointmentIcsUrl: (campaignId, apptId) =>
+      `/api/campaigns/${campaignId}/appointments/${apptId}/ics`,
   },
   docs: () => request('/docs'),
   hospitals: {
@@ -50,6 +52,7 @@ export const api = {
     },
     adjust: (bloodGroup, delta) =>
       request('/inventory/adjust', { method: 'POST', body: JSON.stringify({ bloodGroup, delta }) }),
+    sweep: () => request('/inventory/sweep', { method: 'POST' }),
   },
   requests: {
     list: (params = {}) => {
