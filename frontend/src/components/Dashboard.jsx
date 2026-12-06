@@ -10,6 +10,7 @@ const TYPE_LABELS = {
   inventory_adjusted: 'Inventory',
   low_stock_alert: 'Low stock',
   donor_registered: 'New donor',
+  lots_expired: 'Write-off',
 };
 
 export default function Dashboard({ onNavigate }) {
@@ -22,10 +23,13 @@ export default function Dashboard({ onNavigate }) {
       api.analytics.urgency(),
       api.requests.list({ status: 'open' }),
       api.requests.list({ urgency: 'critical' }),
-    ]).then(([summary, trends, activity, fulfillment, urgency, openReqs, criticalReqs]) => ({
+      api.inventory.list(),
+    ]).then(([summary, trends, activity, fulfillment, urgency, openReqs, criticalReqs, inventory]) => ({
       summary, trends, activity, fulfillment, urgency,
       criticalCount: criticalReqs.filter((r) => r.status !== 'fulfilled' && r.status !== 'cancelled').length,
       openCount: openReqs.length,
+      expiringSoon: (inventory || []).reduce((sum, row) => sum + (row.expiringSoon || 0), 0),
+      expiringGroups: (inventory || []).filter((row) => (row.expiringSoon || 0) > 0).map((row) => row.bloodGroup),
     })),
     [],
   );
@@ -35,7 +39,7 @@ export default function Dashboard({ onNavigate }) {
   if (error) return <div className="card error-text">Error loading dashboard: {error}</div>;
   if (loading && !data) return <div className="card">Loading…</div>;
 
-  const { summary, trends, activity, fulfillment, urgency, criticalCount } = data;
+  const { summary, trends, activity, fulfillment, urgency, criticalCount, expiringSoon, expiringGroups } = data;
   const maxUnits = Math.max(...(summary.inventoryByGroup?.map((r) => r.units) || [1]), 1);
 
   return (
@@ -53,6 +57,19 @@ export default function Dashboard({ onNavigate }) {
           {onNavigate && (
             <button className="ghost sm" style={{ marginLeft: 12 }} onClick={() => onNavigate('queue')}>
               Open priority queue →
+            </button>
+          )}
+        </div>
+      )}
+
+      {expiringSoon > 0 && (
+        <div className="emergency-banner expiry-banner">
+          <strong>{expiringSoon} unit(s) expire within 7 days</strong>
+          {expiringGroups && expiringGroups.length > 0 ? ` (${expiringGroups.join(', ')})` : ''}.
+          Issue or write them off before they are lost.
+          {onNavigate && (
+            <button className="ghost sm" style={{ marginLeft: 12 }} onClick={() => onNavigate('inventory')}>
+              Open inventory →
             </button>
           )}
         </div>

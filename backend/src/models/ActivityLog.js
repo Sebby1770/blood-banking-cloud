@@ -14,6 +14,8 @@ const ActivityLog = sequelize.define('ActivityLog', {
       'donor_registered',
       'settings_updated',
       'campaign_created',
+      'appointment_booked',
+      'lots_expired',
     ),
     allowNull: false,
   },

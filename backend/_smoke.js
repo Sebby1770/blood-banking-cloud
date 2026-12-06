@@ -14,6 +14,12 @@ function read(file) {
 
 const appSrc = read('app.js');
 
+const SERVICE_MODULES = [
+  'services/bloodMath.js',
+  'services/inventoryService.js',
+  'services/appointmentService.js',
+];
+
 const ROUTE_MODULES = [
   'routes/donors.js',
   'routes/hospitals.js',
@@ -28,14 +34,16 @@ const ROUTE_MODULES = [
   'routes/settings.js',
   'routes/outreach.js',
   'routes/campaigns.js',
+  'routes/appointments.js',
   'routes/docs.js',
 ];
 
 const REQUIRED_IN_APP = [
   '/api/alerts',
   '/api/compatibility',
-  "version: '0.5.0'",
+  "version: '0.7.0'",
   '/api/campaigns',
+  '/api/appointments',
   '/api/docs',
   '/api/settings',
   '/api/outreach',
@@ -46,7 +54,10 @@ const REQUIRED_IN_APP = [
 const REQUIRED_ROUTE_PATTERNS = {
   'routes/alerts.js': ["router.get('/'", "router.post('/:id/read'", "router.post('/read-all'"],
   'routes/compatibility.js': ["router.get('/'", "router.get('/:bloodGroup'"],
-  'routes/analytics.js': ["router.get('/activity'", "router.get('/fulfillment'"],
+  'routes/analytics.js': ["router.get('/activity'", "router.get('/fulfillment'", "router.get('/days-of-stock'"],
+  'routes/inventory.js': ["router.get('/lots'", 'expiringSoon', "router.post('/sweep'"],
+  'routes/campaigns.js': ["router.get('/:id/appointments'", "router.post('/:id/appointments'", '/ics'],
+  'routes/appointments.js': ['.ics', 'sendAppointmentIcs'],
   'routes/requests.js': ["router.get('/queue'", "router.post('/:id/cancel'", "router.get('/:id/matches'"],
   'routes/donors.js': ["router.post('/import'", "router.get('/:id/history'", "router.get('/:id/eligibility'"],
   'routes/donations.js': ['checkDonorEligibility'],
@@ -56,7 +67,7 @@ const REQUIRED_ROUTE_PATTERNS = {
 
 let failed = false;
 
-for (const mod of ROUTE_MODULES) {
+for (const mod of [...ROUTE_MODULES, ...SERVICE_MODULES]) {
   const full = path.join(ROOT, mod);
   if (!fs.existsSync(full)) {
     console.error(`MISSING: ${mod}`);
@@ -88,4 +99,4 @@ if (failed) {
 
 console.log('Smoke test passed.');
 console.log(`  ${ROUTE_MODULES.length} route modules present`);
-console.log('  v0.5.0 API surface verified (campaigns, portal, import, docs)');
+console.log('  v0.7.0 API surface verified (tx FIFO, sweep, ICS, matching sort)');

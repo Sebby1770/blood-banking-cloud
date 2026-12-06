@@ -1,9 +1,10 @@
 const express = require('express');
-const { Donation, Donor, BloodInventory } = require('../models');
+const { Donation, Donor } = require('../models');
 const { checkDonorEligibility } = require('../services/eligibilityService');
 const { getSetting } = require('../services/settingsService');
 const { logActivity } = require('../services/activityService');
 const notify = require('../services/notificationService');
+const { createDatedLot } = require('../services/inventoryService');
 
 const router = express.Router();
 const THRESHOLD = () => parseInt(process.env.LOW_STOCK_THRESHOLD || '5', 10);
@@ -39,18 +40,21 @@ router.post('/', async (req, res, next) => {
       });
     }
 
+    const donatedAt = req.body.donatedAt ? new Date(req.body.donatedAt) : new Date();
     const donation = await Donation.create({
       donorId,
       bloodGroup: donor.bloodGroup,
       units,
+      donatedAt,
     });
 
-    let inv = await BloodInventory.findOne({ where: { bloodGroup: donor.bloodGroup } });
-    if (!inv) {
-      inv = await BloodInventory.create({ bloodGroup: donor.bloodGroup, units: 0 });
-    }
-    await inv.update({ units: inv.units + units });
-    await donor.update({ lastDonatedAt: new Date() });
+    const { lot, inventory: inv } = await createDatedLot({
+      bloodGroup: donor.bloodGroup,
+      units,
+      collectedAt: donatedAt,
+      source: 'donation',
+    });
+    await donor.update({ lastDonatedAt: donatedAt });
 
     if (inv.units < THRESHOLD()) {
       await notify.lowStockAlert(donor.bloodGroup, inv.units, THRESHOLD());
@@ -62,7 +66,12 @@ router.post('/', async (req, res, next) => {
       { donorId, bloodGroup: donor.bloodGroup, units },
     );
 
-    res.status(201).json({ donation, inventory: inv, eligibility: checkDonorEligibility(donor, cooldown) });
+    res.status(201).json({
+      donation,
+      inventory: inv,
+      lot,
+      eligibility: checkDonorEligibility(donor, cooldown),
+    });
   } catch (err) {
     next(err);
   }

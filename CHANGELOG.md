@@ -2,6 +2,38 @@
 
 All notable changes to Blood Banking Via Cloud Computing are documented in this file.
 
+## [0.7.0] - 2026-08-18
+
+### Added
+- **Transactional FIFO** — `deductFifo` and request fulfillment run inside a Sequelize 3 transaction. A crash mid-loop rolls back; lots are reloaded with `{transaction: t}`.
+- **Expiry sweep** — `POST /api/inventory/sweep` destroys expired lots, logs `lots_expired` (units written off), and resyncs totals. Inventory page has a **Write off expired** button.
+- **Expiring-stock banner** — dashboard highlights any group with `expiringSoon > 0`.
+- **Appointment ICS** — `GET /api/campaigns/:id/appointments/:apptId/ics` and `GET /api/appointments/:id.ics` return a VCALENDAR. Donor portal **Add to calendar** downloads the slot.
+- **`fulfilledAt`** — set when a request is fulfilled. Days-of-stock prefers `fulfilledAt` and falls back to `updatedAt` for older rows.
+- **Integration tests** — `backend/src/inventory.integration.test.js` uses a temp SQLite file (`node:test`). `npm test` runs it together with `bloodMath.test.js`.
+
+### Changed
+- **Matching** — `matchDonors` never drops a compatible donor because the city differs. Optional `city` is a preference. Sort is same-city first, then `matchRank` desc, then `lastDonatedAt`. Each match includes `sameCity`.
+- Health endpoint, package versions, and UI badge report **0.7.0**.
+
+## [0.6.0] - 2026-08-18
+
+### Added
+- **Inventory lots + FIFO** — donations create dated lots (42-day shelf life). Fulfillment deducts the earliest-expiring non-expired units and refuses if there is not enough good stock.
+- **Lot API** — `GET /api/inventory` includes `expiringSoon` (≤7 days) and `expired` unit counts; `GET /api/inventory/lots` lists lots.
+- **Ranked matching** — donor matches are sorted by `matchRank` (2 exact, 1 compatible, 0 none) then `lastDonatedAt`. Compatibility UI shows Exact vs Compatible badges.
+- **Days of stock** — `GET /api/analytics/days-of-stock` reports 30-day average outbound and days remaining per group (0.1 unit/day fallback when a group has no recent issues). Shown on the Reports page.
+- **Campaign appointments** — book name/email/slot against a drive. Donor portal offers three generated evening slots per active campaign.
+- **Pure clinical helpers** — `backend/src/services/bloodMath.js` (compatibility, expiry, FIFO order, days of stock).
+- **Tests** — `node:test` suite in `backend/src/bloodMath.test.js` (`npm test` in backend or repo root).
+
+### Changed
+- Recording a donation now creates a dated inventory lot and keeps `BloodInventory.units` in sync as the sum of non-expired lots.
+- Inventory adjust still accepts `{ bloodGroup, delta }`. Positive delta merges into an undated `source=manual` lot (does not expire). Negative delta deducts FIFO from good lots.
+- Health endpoint, package versions, and UI badge report **0.6.0**.
+- SQLite `DATABASE_URL` now sets Sequelize `storage` so `sqlite:./file.db` actually opens a file.
+- `findByPk` is aliased to Sequelize 3's `findById` so lookups work on this ORM version.
+
 ## [0.5.0] - 2026-07-06
 
 ### Added

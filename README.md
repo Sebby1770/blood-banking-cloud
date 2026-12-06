@@ -8,15 +8,19 @@ This repo is a **working starter app** built with **Node.js + Express + SQLite**
 
 ## Features
 
-- Track blood availability in real-time (by blood group and component)
-- Match donors with recipient requests quickly (blood compatibility + city)
+- Track blood availability in real-time (by blood group and **dated lots**)
+- **FIFO lots** — 42-day shelf life; fulfillment draws the earliest-expiring non-expired units
+- Match donors with recipient requests (compatibility + city *preference*; same-city first, never drop out-of-city exact matches)
+- **Campaign appointments** — book an evening slot on an active blood drive; **Add to calendar** downloads an `.ics`
 - **Donor eligibility** — enforces configurable donation cooldown (default 56 days)
 - **Activity log** — audit trail for donations, requests, inventory, and registrations
 - **Alert history** — persisted low-stock and new-request notifications with read/unread state
 - **Blood compatibility matrix** — API and UI for recipient → donor matching rules
 - Send alerts when inventory drops below a configurable threshold
 - REST API accessible from anywhere (web, mobile, third-party integrations)
-- Analytics: donation trends, fulfillment rate, inventory breakdown, activity feed
+- Analytics: donation trends, fulfillment rate, inventory breakdown, **days of stock**, activity feed
+- Unit tests for compatibility ranks, 42-day expiry, FIFO order, and days of stock, plus SQLite FIFO integration tests (`npm test`)
+- **Expiry sweep** — write off expired lots (`POST /api/inventory/sweep`); dashboard banner when stock is expiring soon
 - React dashboard with dark mode, 8 pages, and inventory bar charts
 - Optional AWS deployment (EC2 + RDS + S3 + SNS + Lambda)
 
@@ -116,6 +120,7 @@ cd backend
 npm install
 cp .env.example .env
 npm run seed       # creates blood_bank.sqlite with sample data
+npm test           # bloodMath unit tests + FIFO sqlite integration tests (node:test)
 npm run dev        # starts API on http://localhost:4000
 ```
 
@@ -157,12 +162,19 @@ npm run install:all && npm run build && npm start
 | POST   | `/api/donors`                 | Register a donor                              |
 | GET    | `/api/hospitals`              | List hospitals                                |
 | POST   | `/api/hospitals`              | Register a hospital                           |
-| GET    | `/api/inventory`              | Current blood inventory by group              |
-| POST   | `/api/inventory/adjust`       | Add/remove units (also fires low-stock alert) |
+| GET    | `/api/inventory`              | Current inventory by group + expiringSoon / expired |
+| GET    | `/api/inventory/lots`         | Dated lots (FIFO order)                       |
+| POST   | `/api/inventory/adjust`       | Add/remove units (manual lot or FIFO deduct)  |
+| POST   | `/api/inventory/sweep`        | Write off expired lots and resync totals      |
 | GET    | `/api/requests`               | List blood requests                           |
 | POST   | `/api/requests`               | Create a request + auto-match donors          |
 | GET    | `/api/donations`              | List donations                                |
-| POST   | `/api/donations`              | Record a donation (increments inventory)      |
+| POST   | `/api/donations`              | Record a donation (creates a dated lot)       |
+| GET    | `/api/campaigns/:id/appointments` | List bookings and generated evening slots  |
+| POST   | `/api/campaigns/:id/appointments` | Book a campaign slot                       |
+| GET    | `/api/campaigns/:id/appointments/:apptId/ics` | Download appointment as iCalendar  |
+| GET    | `/api/appointments/:id.ics`   | Download appointment as iCalendar             |
+| GET    | `/api/analytics/days-of-stock`| Days of stock by group                        |
 | GET    | `/api/analytics/trends`       | Monthly donation trends by blood group        |
 | GET    | `/api/analytics/summary`      | Dashboard KPIs and inventory breakdown          |
 | GET    | `/api/analytics/activity`     | Recent activity log entries                     |

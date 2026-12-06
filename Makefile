@@ -1,4 +1,4 @@
-.PHONY: install seed dev backend frontend smoke build start docker-up docker-down deploy-local
+.PHONY: install seed test dev backend frontend smoke build start docker-up docker-down deploy-local
 
 install:
 	cd backend && npm install
@@ -17,6 +17,9 @@ dev:
 	@echo "Start backend (port 4000) and frontend (port 5173) in separate terminals:"
 	@echo "  make backend"
 	@echo "  make frontend"
+
+test:
+	cd backend && npm test
 
 smoke:
 	cd backend && node _smoke.js

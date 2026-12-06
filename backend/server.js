@@ -1,6 +1,7 @@
 require('dotenv').config();
 const app = require('./src/app');
-const { sequelize } = require('./src/db');
+const { sequelize, ensureFulfilledAtColumn } = require('./src/models');
+const { backfillLotsFromTotals } = require('./src/services/inventoryService');
 
 const PORT = process.env.PORT || 4000;
 
@@ -8,6 +9,8 @@ const PORT = process.env.PORT || 4000;
   try {
     await sequelize.authenticate();
     await sequelize.sync();
+    await ensureFulfilledAtColumn();
+    await backfillLotsFromTotals();
     app.listen(PORT, () => {
       console.log(`[blood-bank] API running on http://localhost:${PORT}`);
     });

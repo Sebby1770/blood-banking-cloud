@@ -135,6 +135,10 @@ body {
   font-size: 14px;
 }
 .emergency-banner a { color: var(--primary); font-weight: 600; margin-left: 8px; }
+.emergency-banner.expiry-banner {
+  background: var(--warn-soft);
+  border-color: var(--warn);
+}
 
 .card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
 .card-header h3 { margin: 0; }
@@ -343,6 +347,20 @@ form label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; c
   border-radius: 8px;
   font-weight: 700;
   font-size: 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.compat-chip.exact {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.compat-rank {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  opacity: 0.85;
 }
 
 .match-result { margin-top: 12px; padding: 12px; background: var(--ok-soft); border-radius: 8px; font-size: 14px; }
